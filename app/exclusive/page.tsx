@@ -134,7 +134,7 @@ export default function ExclusiveJoinPage() {
               Exclusive Groups
             </h1>
             <p className="mt-2 text-white/60 max-w-2xl">
-              Premium circles. Payment handled personally after approval.
+               COMING SOON: Join exclusive groups to connect with like-minded individuals, share insights, and access premium content.
             </p>
           </div>
 

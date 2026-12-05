@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import {
@@ -12,6 +13,8 @@ import {
   isJoinBlocked,
   useNow,
 } from "../../lib/groupValidity";
+import RingParticleEntry from "../../components/RingParticleEntry";
+import "./ring-particles.css";
 
 type Group = {
   id: string;
@@ -32,159 +35,235 @@ export default function RingDetailsPage() {
   const id = params?.id;
 
   const [group, setGroup] = useState<Group | null>(null);
+  const [loading, setLoading] = useState(true);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
 
     async function load() {
+      setLoading(true);
       const { data } = await supabase
         .from("groups")
         .select("*")
         .eq("id", id)
         .maybeSingle();
 
-      setGroup((data as any) || null);
+      if (cancelled) return;
+      setGroup((data as Group) || null);
+      setLoading(false);
     }
 
-    load();
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   // Group Validity: ticks only when the group has validity enabled
   const validityOn = hasValidity(group);
   const now = useNow(validityOn ? 1000 : 0);
 
-  if (!group) return null;
-
   const status = getValidityStatus(group, now);
   const joinBlocked = isJoinBlocked(status);
 
   return (
-    <main className="min-h-screen text-white">
-
-      {/* SAME BACKGROUND */}
-      <div className="fixed inset-0 -z-10 bg-[#07070A]">
-        <div className="absolute inset-0 bg-[radial-gradient(1200px_600px_at_20%_10%,rgba(255,255,255,0.10),transparent_60%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(900px_500px_at_80%_30%,rgba(255,255,255,0.08),transparent_55%)]" />
+    <main className="cr-ring-shell text-white">
+      {/* Cosmic deep space backdrop */}
+      <div className="fixed inset-0 -z-10 bg-[#02040a]">
+        <div className="absolute inset-0 bg-[radial-gradient(900px_520px_at_18%_22%,rgba(56,189,248,0.10),transparent_65%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(820px_500px_at_82%_75%,rgba(139,92,246,0.12),transparent_65%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(700px_420px_at_50%_50%,rgba(34,211,238,0.05),transparent_70%)]" />
       </div>
-       
 
+      {/* Stage 1 -> Stage 2 -> Stage 3 Particle Formation Engine */}
+      <RingParticleEntry
+        ringId={group?.id ?? null}
+        ready={!loading && !!group}
+        containerRef={containerRef}
+      />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
-
-        <a href="/join" className="text-sm text-white/70 hover:text-white">
-          ← Back to Join
-        </a>
-
-
-        <h1 className="mt-6 text-4xl font-semibold">
-          {group.title}
-        </h1>
-
-
-        {/* SAME PREMIUM CARD */}
-        <div className="mt-10 rounded-2xl sm:rounded-3xl border border-white/10 bg-white/5 backdrop-blur overflow-hidden shadow-[0_0_0_1px_rgba(255,255,255,0.03)]">
-
-
-          {/* POSTER — NO EXTRA SPACE */}
-          {group.poster_url && (
-
-            <div className="flex justify-center">
-
-              <img
-                src={group.poster_url}
-                alt={group.title}
-                className="max-w-md w-full h-auto object-contain"
-                loading="lazy"
-              />
-
-            </div>
-
-          )}
-
-
-
-          <div className="p-6">
-
-            {/* DESCRIPTION MOVED HERE - BELOW POSTER */}
-            <p className="text-white/70">
-              {group.description}
+      {!loading && !group ? (
+        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+          <Link
+            href="/join"
+            className="inline-flex items-center gap-1.5 text-sm text-white/70 hover:text-white transition"
+          >
+            ← Back to Join
+          </Link>
+          <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-6 sm:p-8 text-center">
+            <h1 className="text-xl sm:text-2xl font-semibold text-white">Ring not found</h1>
+            <p className="mt-2 text-sm text-white/60">
+              This ring may have been removed or the link is unavailable.
             </p>
+          </div>
+        </div>
+      ) : group ? (
+        <div
+          ref={containerRef}
+          data-particle-root
+          className="relative z-10 max-w-5xl mx-auto px-3.5 sm:px-6 py-6 sm:py-10 lg:py-12"
+        >
+          <div data-particle-target="back" className="cr-particle-node inline-block">
+            <Link
+              href="/join"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-white/75 hover:text-sky-300 transition"
+            >
+              ← Back to Join
+            </Link>
+          </div>
 
-
-            <h2 className="mt-8 text-xl font-semibold">
-              About this ring
-            </h2>
-
-
-            <div className={`mt-6 grid gap-4 ${group.area ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
-
-              <InfoCard title="Interest" value={group.interest} />
-
-              <InfoCard title="City" value={group.city} />
-
+          <div
+            data-particle-target="title"
+            className="cr-particle-node mt-4 sm:mt-6"
+          >
+            <h1 className="text-2xl min-[360px]:text-3xl sm:text-4xl font-semibold tracking-tight text-white break-words">
+              {group.title}
+            </h1>
+            <p className="mt-1.5 text-xs sm:text-sm text-sky-200/75 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{group.city}</span>
               {group.area ? (
-                <div className="col-span-2 sm:col-span-1">
-                  <InfoCard title="Area" value={group.area} />
+                <>
+                  <span className="text-white/30">•</span>
+                  <span>{group.area}</span>
+                </>
+              ) : null}
+              {group.interest ? (
+                <>
+                  <span className="text-white/30">•</span>
+                  <span className="text-cyan-300/85">{group.interest}</span>
+                </>
+              ) : null}
+            </p>
+          </div>
+
+          {/* Main Ring Container — Stacked on Mobile/Tablet, Split on Desktop */}
+          <div className="mt-6 sm:mt-8 rounded-2xl sm:rounded-3xl border border-white/10 bg-[#050a16]/75 backdrop-blur-md overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.65)]">
+            <div className="p-4 sm:p-6 lg:p-8 flex flex-col lg:grid lg:grid-cols-[minmax(0,360px)_1fr] lg:gap-8 lg:items-start">
+              {/* Poster */}
+              {group.poster_url ? (
+                <div
+                  data-particle-target="poster"
+                  className="cr-particle-node w-full max-w-[300px] sm:max-w-sm lg:max-w-none mx-auto lg:mx-0 rounded-xl sm:rounded-2xl overflow-hidden border border-white/10 bg-black/50 shrink-0"
+                >
+                  <img
+                    src={group.poster_url}
+                    alt={group.title}
+                    className="w-full h-auto max-h-[60vh] lg:max-h-[520px] object-contain mx-auto"
+                    loading="eager"
+                  />
                 </div>
               ) : null}
 
-            </div>
-
-
-            {/* GROUP VALIDITY — only rendered when validity is enabled */}
-            {status && (
-              <ValidityCard
-                status={status}
-                startAt={group.start_at as string}
-                expiresAt={group.expires_at as string}
-                now={now}
-              />
-            )}
-
-
-            <div className="mt-8 max-w-sm">
-
-              <button
-                onClick={() => {
-                  if (joinBlocked) return;
-                  window.location.href = `/ring/${group.id}/join`;
-                }}
-                disabled={joinBlocked}
-                className={
-                  joinBlocked
-                    ? "w-full px-4 sm:px-6 py-4 rounded-2xl bg-white/10 border border-white/10 text-white/50 cursor-not-allowed"
-                    : "w-full px-4 sm:px-6 py-4 rounded-2xl bg-blue-600 hover:bg-blue-500"
-                }
+              {/* Details & Controls */}
+              <div
+                className={`min-w-0 ${
+                  group.poster_url ? "mt-6 lg:mt-0" : "lg:col-span-2"
+                }`}
               >
-                {status === "expired"
-                  ? "Group Expired"
-                  : status === "upcoming"
-                  ? "Not Open Yet"
-                  : "Join Now"}
-              </button>
+                {/* Group Validity — Status, Duration, Countdown & Valid Until */}
+                {status && (
+                  <div
+                    data-particle-target="validity"
+                    className="cr-particle-node mb-6"
+                  >
+                    <ValidityCard
+                      status={status}
+                      startAt={group.start_at as string}
+                      expiresAt={group.expires_at as string}
+                      now={now}
+                    />
+                  </div>
+                )}
 
+                <h2
+                  data-particle-target="about"
+                  className="cr-particle-node text-lg sm:text-xl font-semibold text-white"
+                >
+                  About this ring
+                </h2>
+
+                <p
+                  data-particle-target="description"
+                  className="cr-particle-node mt-3 text-sm sm:text-base text-white/75 leading-relaxed break-words whitespace-pre-line"
+                >
+                  {group.description}
+                </p>
+
+                <div
+                  className={`mt-6 grid gap-3 sm:gap-4 ${
+                    group.area
+                      ? "grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3"
+                      : "grid-cols-1 min-[360px]:grid-cols-2"
+                  }`}
+                >
+                  <div data-particle-target="interest" className="cr-particle-node">
+                    <InfoCard title="Interest" value={group.interest} />
+                  </div>
+
+                  <div data-particle-target="city" className="cr-particle-node">
+                    <InfoCard title="City" value={group.city} />
+                  </div>
+
+                  {group.area ? (
+                    <div
+                      data-particle-target="area"
+                      className="cr-particle-node min-[360px]:col-span-2 sm:col-span-1"
+                    >
+                      <InfoCard title="Area" value={group.area} />
+                    </div>
+                  ) : null}
+                </div>
+
+                <div
+                  data-particle-target="join"
+                  className="cr-particle-node mt-7 sm:mt-8 max-w-sm"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (joinBlocked) return;
+                      window.location.href = `/ring/${group.id}/join`;
+                    }}
+                    disabled={joinBlocked}
+                    className={
+                      joinBlocked
+                        ? "w-full px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl bg-white/10 border border-white/10 text-white/50 text-sm sm:text-base font-medium cursor-not-allowed"
+                        : "w-full px-4 sm:px-6 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-violet-600 hover:brightness-110 text-white text-sm sm:text-base font-semibold shadow-[0_0_28px_rgba(56,189,248,0.3)] transition cursor-pointer active:scale-[0.99]"
+                    }
+                  >
+                    {status === "expired"
+                      ? "Group Expired"
+                      : status === "upcoming"
+                      ? "Not Open Yet"
+                      : "Join Now"}
+                  </button>
+                </div>
+              </div>
             </div>
-
           </div>
-
         </div>
-
-      </div>
-
+      ) : null}
     </main>
   );
 }
 
-
 function InfoCard({ title, value }: { title: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/30 p-4">
+    <div className="h-full rounded-2xl border border-white/10 bg-black/35 p-3.5 sm:p-4">
       <div className="text-xs text-white/60">{title}</div>
-      <div className="mt-2 font-semibold">{value}</div>
+      <div className="mt-1.5 sm:mt-2 font-semibold text-sm sm:text-base text-white break-words">
+        {value}
+      </div>
     </div>
   );
 }
-
 
 const STATUS_STYLES = {
   upcoming: {
@@ -226,8 +305,8 @@ function ValidityCard({
   const untilStartMs = new Date(startAt).getTime() - now;
 
   return (
-    <div className="mt-6 rounded-2xl border border-white/10 bg-black/30 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="rounded-2xl border border-white/10 bg-black/35 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <span
           className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold tracking-wide ${st.badge}`}
         >
@@ -236,7 +315,7 @@ function ValidityCard({
         </span>
         {duration && (
           <span className="text-xs text-white/60">
-            Duration: <span className="font-semibold text-white/80">{duration}</span>
+            Duration: <span className="font-semibold text-white/85">{duration}</span>
           </span>
         )}
       </div>
@@ -245,24 +324,26 @@ function ValidityCard({
         {status === "upcoming" && (
           <>
             <div className="text-xs text-white/60">Starts on</div>
-            <div className="mt-1 font-semibold">{formatIst(startAt)}</div>
-            <div className="mt-1 text-xs text-white/50">Opens in {formatRemaining(untilStartMs)}</div>
+            <div className="mt-1 font-semibold text-sm sm:text-base">{formatIst(startAt)}</div>
+            <div className="mt-1 text-xs text-white/55">Opens in {formatRemaining(untilStartMs)}</div>
           </>
         )}
 
         {(status === "active" || status === "expiring_soon") && (
           <>
             <div className="text-xs text-white/60">Expires in</div>
-            <div className="mt-1 font-semibold">{formatRemaining(remainingMs)}</div>
-            <div className="mt-1 text-xs text-white/50">Valid until {formatIst(expiresAt)}</div>
+            <div className="mt-1 font-semibold text-sm sm:text-base">{formatRemaining(remainingMs)}</div>
+            <div className="mt-1 text-xs text-white/55">Valid until {formatIst(expiresAt)}</div>
           </>
         )}
 
         {status === "expired" && (
           <>
             <div className="text-xs text-white/60">Expired on</div>
-            <div className="mt-1 font-semibold">{formatIst(expiresAt)}</div>
-            <div className="mt-1 text-xs text-white/50">This ring is no longer accepting join requests.</div>
+            <div className="mt-1 font-semibold text-sm sm:text-base">{formatIst(expiresAt)}</div>
+            <div className="mt-1 text-xs text-white/55">
+              This ring is no longer accepting join requests.
+            </div>
           </>
         )}
       </div>

@@ -1,7 +1,7 @@
-// File: app/page.tsx
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import Intro from "./components/Intro";
@@ -9,7 +9,8 @@ import FloatingParticles from "./components/FloatingParticles";
 import HeroCarousel from "./components/HeroCarousel";
 import type { CarouselRing } from "./components/HeroCarousel";
 
-/* ── Types ── */
+const SHOWCASE_SLUG = "hero-showcase";
+
 type Group = CarouselRing & {
   title: string;
   image_url?: string | null;
@@ -23,26 +24,24 @@ type Group = CarouselRing & {
 
 type Section = {
   id: string;
+  slug?: string;
   title: string;
   subtitle: string | null;
   sort_order: number;
+  is_active?: boolean | null;
   groups: Group[];
 };
 
-/* ══════════════════════════════════════════════════
-   HOME
-══════════════════════════════════════════════════ */
 export default function Home() {
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(true);
   const [carouselRings, setCarouselRings] = useState<Group[]>([]);
 
-  /* ── Load Supabase Data ── */
   useEffect(() => {
     async function load() {
       const { data: secData, error: secErr } = await supabase
         .from("homepage_sections")
-        .select("id,title,subtitle,sort_order")
+        .select("id,slug,title,subtitle,sort_order,is_active")
         .order("sort_order", { ascending: true });
 
       if (secErr) {
@@ -53,7 +52,8 @@ export default function Home() {
 
       const { data: itemData, error: itemErr } = await supabase
         .from("homepage_section_items")
-        .select("section_id, sort_order, group_id");
+        .select("section_id, sort_order, group_id")
+        .order("sort_order", { ascending: true });
 
       if (itemErr) {
         console.error("Items load error:", itemErr);
@@ -75,43 +75,65 @@ export default function Home() {
         }
       }
 
-      const built: Section[] = (secData ?? []).map((s: any) => {
-        const items = (itemData ?? [])
-          .filter((i: any) => i.section_id === s.id)
-          .sort((a: any, b: any) => a.sort_order - b.sort_order)
-          .map((i: any) => groupMap[i.group_id])
-          .filter(Boolean) as Group[];
+      const allSections = (secData ?? []) as any[];
+      const showcaseSection = allSections.find((s) => s.slug === SHOWCASE_SLUG);
 
-        return {
-          id: s.id,
-          title: s.title,
-          subtitle: s.subtitle,
-          sort_order: s.sort_order,
-          groups: items,
-        };
-      });
+      const built: Section[] = allSections
+        .filter((s) => s.slug !== SHOWCASE_SLUG && s.is_active !== false)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        .map((s) => {
+          const items = (itemData ?? [])
+            .filter((i: any) => i.section_id === s.id)
+            .sort((a: any, b: any) => a.sort_order - b.sort_order)
+            .map((i: any) => groupMap[i.group_id])
+            .filter(Boolean) as Group[];
+
+          return {
+            id: s.id,
+            slug: s.slug,
+            title: s.title,
+            subtitle: s.subtitle,
+            sort_order: s.sort_order,
+            is_active: s.is_active,
+            groups: items,
+          };
+        });
 
       setSections(built);
 
-      const { data: featData } = await supabase
-        .from("groups")
-        .select("*")
-        .not("poster_url", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(10);
-
-      const sectionRings = built.flatMap((s) => s.groups);
-      const uniqueRings: Group[] = [];
-      const seen = new Set<string>();
-
-      for (const r of [...(featData ?? []), ...sectionRings]) {
-        if (r && !seen.has(r.id)) {
-          seen.add(r.id);
-          uniqueRings.push(r as Group);
+      if (showcaseSection) {
+        if (showcaseSection.is_active === false) {
+          setCarouselRings([]);
+        } else {
+          const showcaseRings = (itemData ?? [])
+            .filter((i: any) => i.section_id === showcaseSection.id)
+            .sort((a: any, b: any) => a.sort_order - b.sort_order)
+            .map((i: any) => groupMap[i.group_id])
+            .filter(Boolean) as Group[];
+          setCarouselRings(showcaseRings);
         }
+      } else {
+        const { data: featData } = await supabase
+          .from("groups")
+          .select("*")
+          .not("poster_url", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(10);
+
+        const sectionRings = built.flatMap((s) => s.groups);
+        const uniqueRings: Group[] = [];
+        const seen = new Set<string>();
+
+        for (const r of [...(featData ?? []), ...sectionRings]) {
+          if (r && !seen.has(r.id)) {
+            seen.add(r.id);
+            uniqueRings.push(r as Group);
+          }
+        }
+
+        setCarouselRings(uniqueRings.slice(0, 10));
       }
 
-      setCarouselRings(uniqueRings.slice(0, 10));
       setLoading(false);
     }
 
@@ -122,11 +144,9 @@ export default function Home() {
     <main className="min-h-screen text-white bg-[#02050d] overflow-x-hidden">
       <Intro />
 
-      {/* ════════ HERO SECTION ════════ */}
       <section className="relative w-full overflow-hidden">
         <FloatingParticles count={18} />
 
-        {/* Panoramic Landmark Wallpaper */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[300px] sm:h-[400px] lg:h-[480px] overflow-hidden">
           <img
             src="/landmarks-wallpaper.jpg"
@@ -156,32 +176,39 @@ export default function Home() {
           />
         </div>
 
-        {/* Hero Title & Actions */}
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28 lg:pt-36 pb-2 text-center">
           <div className="flex items-center justify-center gap-2.5 mb-2.5">
             <span className="h-[1px] w-6 sm:w-10 bg-gradient-to-r from-transparent to-sky-400/60" />
             <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.26em] text-sky-300/80">
-              The Circle Platform
+               
             </span>
             <span className="h-[1px] w-6 sm:w-10 bg-gradient-to-l from-transparent to-sky-400/60" />
           </div>
 
           <h1
-            className="font-bold tracking-tight text-[30px] sm:text-[46px] lg:text-[54px] leading-[1.08]"
-            style={{ fontFamily: "Georgia, Cambria, 'Times New Roman', serif" }}
-          >
-            <span className="block text-white">Where People,</span>
-            <span className="block text-white">Places and Interests</span>
-            <span className="block text-white">
-              Form{" "}
-              <span className="italic bg-gradient-to-r from-sky-400 to-cyan-300 bg-clip-text text-transparent">
-                Circles.
-              </span>
-            </span>
-          </h1>
+  className="font-bold tracking-[-0.035em] text-[clamp(1.8rem,4.8vw,3.375rem)] leading-[1.12]"
+  style={{
+    fontFamily: "Georgia, Cambria, 'Times New Roman', serif",
+  }}
+>
+  <span className="block text-white">
+    What you're looking
+  </span>
+
+  <span className="block text-white">
+    for might be
+  </span>
+
+  <span className="block text-white">
+    looking{" "}
+    <span className="italic bg-gradient-to-r from-sky-300 via-cyan-200 to-blue-400 bg-clip-text text-transparent">
+      for you.
+    </span>
+  </span>
+</h1>
 
           <p className="mt-2.5 text-xs sm:text-sm text-white/65 leading-relaxed max-w-md mx-auto">
-            Curated communities for people, cities and shared passions.
+             Discover what interests you. Explore what's around you. Take it further.
           </p>
 
           <div className="mt-4 flex items-center justify-center gap-3">
@@ -198,15 +225,13 @@ export default function Home() {
             </a>
           </div>
 
-          {/* 3D Carousel (Directly underneath with zero dead margin) */}
           <div className="mt-3 sm:mt-5">
             <HeroCarousel rings={carouselRings} loading={loading} />
           </div>
         </div>
       </section>
 
-      {/* ════════ ADMIN SECTIONS (FEATURED RINGS) ════════ */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-12 space-y-8">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-12 space-y-8">
         {loading && <Row title="Featured Rings" subtitle="" items={[]} loading={true} />}
         {!loading && sections.length === 0 && (
           <div className="text-center text-white/30 text-xs py-8">
@@ -225,7 +250,6 @@ export default function Home() {
           ))}
       </section>
 
-      {/* ════════ FOOTER ════════ */}
       <footer className="border-t border-white/[0.06] bg-black/40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/40">
           <div>© {new Date().getFullYear()} CityRing. Built for real communities.</div>
@@ -240,9 +264,6 @@ export default function Home() {
   );
 }
 
-/* ══════════════════════════════════════════════════
-   ROW — Clean Ring Poster Horizontal Scroller
-══════════════════════════════════════════════════ */
 function Row({
   title,
   subtitle,
@@ -299,22 +320,29 @@ function Row({
         ) : (
           <div ref={scrollerRef} className="flex gap-3 overflow-x-auto pb-2 hide-scrollbar">
             {items.map((g) => (
-              <a
+              <Link
                 key={g.id}
-                href={`/rings/${g.id}`}
+                href={`/ring/${g.id}`}
                 className="block w-28 sm:w-36 flex-shrink-0 group"
               >
                 <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-black border border-white/[0.06] group-hover:border-sky-400/30 transition-all duration-300">
                   <img
-                    src={g.poster_url || "/poster-fallback.png"}
+                    src={g.poster_url || g.image_url || "/poster-fallback.png"}
                     alt={g.title ?? "Ring poster"}
                     className="object-cover w-full h-full transition-transform duration-500 group-hover:scale-105"
+                    onError={(e) => {
+                      const img = e.currentTarget as HTMLImageElement;
+                      if (!img.dataset.tried) {
+                        img.dataset.tried = "1";
+                        img.src = "/poster-fallback.png";
+                      }
+                    }}
                   />
                 </div>
                 <p className="mt-1.5 text-xs text-center text-white/75 group-hover:text-white truncate transition-colors">
                   {g.title}
                 </p>
-              </a>
+              </Link>
             ))}
           </div>
         )}

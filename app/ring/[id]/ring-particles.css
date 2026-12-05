@@ -1,0 +1,31 @@
+.cr-ring-shell {
+  position: relative;
+  min-height: 100vh;
+  background-color: #02040a;
+  overflow-x: clip;
+}
+
+.cr-particle-node {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate3d(0, 8px, 0) scale(0.985);
+  will-change: opacity, transform, filter;
+}
+
+[data-particle-root][data-assembled="true"] .cr-particle-node {
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+  box-shadow: none !important;
+  will-change: auto;
+  transition: opacity 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-particle-node {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}

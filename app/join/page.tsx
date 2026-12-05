@@ -124,16 +124,24 @@ export default function JoinPage() {
             <p className="cr-eyebrow cr-intro" style={{ ["--i" as string]: 0 }}>
               Curated communities
             </p>
-            <h1 className="cr-title">
-              <span className="cr-title-line cr-intro" style={{ ["--i" as string]: 1 }}>
-                Find your
-              </span>
-              <span className="cr-title-line cr-intro" style={{ ["--i" as string]: 2 }}>
-                Right <span className="cr-title-accent">Ring</span>
-              </span>
-            </h1>
+             <h1 className="cr-title">
+  <span
+    className="cr-title-line cr-intro"
+    style={{ ["--i" as string]: 1 }}
+  >
+    Find what you're looking for.
+  </span>
+
+  <span
+    className="cr-title-line cr-intro"
+    style={{ ["--i" as string]: 2 }}
+  >
+    Explore what{" "}
+    <span className="cr-title-accent">interests you.</span>
+  </span>
+</h1>
             <p className="cr-lede cr-intro" style={{ ["--i" as string]: 3 }}>
-              Private, focused groups for your city, interests, and lifestyle.
+               
             </p>
             <div className="cr-hero-actions cr-intro" style={{ ["--i" as string]: 4 }}>
               <button type="button" className="cr-btn" onClick={exploreRings}>
@@ -163,13 +171,7 @@ export default function JoinPage() {
                 <span>{cityNames.length === 1 ? "Current city" : "Cities"}</span>
               </div>
             </li>
-            <li>
-              <Zap aria-hidden="true" />
-              <div>
-                <strong>Curated</strong>
-                <span>Not random, by design</span>
-              </div>
-            </li>
+            
           </ul>
         </div>
 
